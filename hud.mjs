@@ -119,7 +119,8 @@ export function readStdin(stream = process.stdin) {
 // Logic sees no secrets: no PATH, no tokens. It only learns whether an API key is set, and the
 // base URL without credentials or query.
 const PASSED_ENV = ['HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SystemRoot', 'TZ', 'LANG', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE',
-  'LC_TIME', 'LC_MESSAGES', 'COLUMNS', 'DEBUG', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX'];
+  'LC_TIME', 'LC_MESSAGES', 'COLUMNS', 'DEBUG', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX',
+  'AWS_REGION', 'CLAUDE_HUD_PROFILE'];
 
 export function cageEnv(env = process.env) {
   const caged = { PATH: '' };

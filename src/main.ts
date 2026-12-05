@@ -10,6 +10,7 @@ import { loadConfigFiles, type HudConfig } from "./config.ts";
 import { extraCmdLabel } from "./extra-cmd.ts";
 import { getMemoryUsage, readMemory, type MemoryFacts } from "./memory.ts";
 import { readAuthInfo } from "./auth.ts";
+import { detectBackendProfile, type BackendProfile } from "./backend.ts";
 import { getCostTotals } from "./daily-cost.ts";
 import { getOutputSpeed } from "./speed.ts";
 import { externalUsageSnapshot, resolveUsage, type UsageTarget } from "./external-usage.ts";
@@ -51,6 +52,16 @@ async function resolveVcsStatus(
     : null;
 }
 
+// Fork: the launch profile, in two passes so a display toggle never governs detection. The
+// override and Bedrock need only stdin and the environment; only a direct session reads claude.json
+// (already a granted read) to tell a subscription from a workspace key.
+function launchProfile(stdin: StdinData, auth: (() => ReturnType<typeof readAuthInfo>) | null): BackendProfile {
+  const profile = detectBackendProfile(stdin);
+  if (profile !== "unknown" || !auth) return profile;
+  const method = auth().method;
+  return detectBackendProfile(stdin, { hasSubscription: !!method && method !== "API Key", hasApiKey: method === "API Key" });
+}
+
 /** Where a render's inputs come from. `files: false` renders from stdin alone, as a report's case does. */
 export interface Sources {
   ask: Ask;
@@ -86,6 +97,7 @@ export async function renderStdin(stdin: StdinData, config: HudConfig, { ask, fi
   ]);
 
   const usageData = display.showUsage ? resolveUsage(config, stdinUsage, answers["usage.read"], now) : null;
+  const authInfo = files && (display.showAuth || display.showAuthUser) ? readAuthInfo(paths.claudeJson) : null;
   const lines = renderLines({
     stdin,
     transcript,
@@ -100,7 +112,8 @@ export async function renderStdin(stdin: StdinData, config: HudConfig, { ask, fi
     memoryUsage: "memory" in answers ? getMemoryUsage(readMemory(answers.memory as MemoryFacts)) : null,
     config,
     extraLabel: extraCmdLabel(answers.extra),
-    authInfo: files && (display.showAuth || display.showAuthUser) ? readAuthInfo(paths.claudeJson) : null,
+    authInfo,
+    backendProfile: launchProfile(stdin, files ? () => authInfo ?? readAuthInfo(paths.claudeJson) : null),
   }, columns, now);
   const snapshot = externalUsageSnapshot(answers["usage.target"] as UsageTarget, stdinUsage, now);
   return snapshot ? { lines, snapshot } : { lines };

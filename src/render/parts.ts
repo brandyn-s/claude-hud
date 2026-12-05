@@ -1,6 +1,7 @@
 import type { FirstLineSegment, PathLevels } from '../config.ts';
 import { DEFAULT_CONFIG } from '../config.ts';
 import { formatAuthSegment } from '../auth.ts';
+import { backendProfileLabel } from '../backend.ts';
 import { formatEffort } from '../effort.ts';
 import { formatUsd } from '../cost.ts';
 import { formatModelName, getProviderLabel, resolveModelName } from '../stdin.ts';
@@ -31,7 +32,9 @@ export function modelBadge(f: Frame): string {
   const display = f.config?.display;
   const name = sanitizeDisplayText(formatModelName(resolveModelName(f.stdin, f.transcript, display?.modelSource), display?.modelFormat, display?.modelOverride));
   const core = `${name}${effortSuffix(f)}`;
-  const provider = getProviderLabel(f.stdin);
+  // Fork: the launch profile is more specific than the provider label (it tells GovCloud Bedrock
+  // from commercial Bedrock); unknown keeps the provider label.
+  const provider = backendProfileLabel(f.backendProfile) ?? getProviderLabel(f.stdin);
   let text = provider ? `${core} | ${provider}` : core;
   if (display?.showProvider) {
     const shown = display.providerName?.trim() || provider;
