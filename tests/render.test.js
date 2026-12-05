@@ -67,7 +67,7 @@ test('scoped usage windows follow 5h and weekly, with the window length in compa
   const data = usage({ sevenDay: 85, scopedWindows: [fable()] });
   assert.equal(
     lines(ctx({ usageData: data }))[1],
-    'Context █████░░░░░ 45% │ Usage ███░░░░░░░ 25% (resets in 1h 30m) | Weekly █████████░ 85% (resets in 2d 2h) | Fable ██████░░░░ 60% (resets in 1d 6h)',
+    'Context █████░░░░░ 45% │ Usage 5h ███░░░░░░░ 25% (resets in 1h 30m) | Weekly █████████░ 85% (resets in 2d 2h) | Fable ██████░░░░ 60% (resets in 1d 6h)',
   );
   assert.equal(
     lines(ctx({ usageData: data, config: compact() }))[0],
@@ -244,6 +244,14 @@ test('git shows line diffs in expanded and file counts in compact', () => {
   assert.equal(lines(ctx({ gitStatus, stdin, config: compact(gitConfig) }))[0], '[Opus] █████░░░░░ 45% | my-project git:(main* ↑3 ↓1 !2 +1 ✘1 ?3) ⎇ feature-x');
   assert.ok(raw(ctx({ gitStatus, config: gitConfig }))[0].includes(`${RED}↑3`), 'at the critical threshold');
   assert.equal(lines(ctx({ gitStatus, config: { gitStatus: { enabled: false } } }))[0], '[Opus] │ my-project');
+});
+
+test('protectedBranches wraps a listed branch in 🚨, in the critical color (#902)', () => {
+  const config = { gitStatus: { protectedBranches: ['main', 'master'] } };
+  assert.equal(lines(ctx({ gitStatus, config }))[0], '[Opus] │ my-project git:(🚨main*🚨)');
+  assert.ok(raw(ctx({ gitStatus, config }))[0].includes(`${RED}🚨main*🚨`));
+  assert.equal(lines(ctx({ gitStatus: { ...gitStatus, branch: 'feat/x' }, config }))[0], '[Opus] │ my-project git:(feat/x*)');
+  assert.equal(lines(ctx({ gitStatus }))[0], '[Opus] │ my-project git:(main*)');
 });
 
 test('git branchOverflow wrap puts git in its own part', () => {

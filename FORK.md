@@ -1,7 +1,7 @@
 # Fork notes
 
-Base: upstream [jarrodwatts/claude-hud](https://github.com/jarrodwatts/claude-hud) **v0.17.2**
-(commit `579dbbf`), taken whole. The fork carries four features on top, written in upstream's
+Base: upstream [jarrodwatts/claude-hud](https://github.com/jarrodwatts/claude-hud) **v0.20.0**
+(commit `9ad5b4e`), merged from v0.17.2 (commit `579dbbf`), which was taken whole. The fork carries four features on top, written in upstream's
 structure: all logic in caged `src/`, every process start in `collector.mjs`, state only under the
 data directory the render is handed.
 
@@ -17,11 +17,19 @@ data directory the render is handed.
 `<key>` is the sha256 of the transcript path, else of the session id. A session's first write
 removes other sessions' state files older than seven days.
 
-## Change to an owner file
+## Changes to owner files
 
 `hud.mjs`: two names added to `PASSED_ENV`, the environment allowlist the cage receives:
-`AWS_REGION` and `CLAUDE_HUD_PROFILE`. Nothing else in `hud.mjs`, `collector.mjs` or `fence.mjs`
-differs from upstream. `ARCHITECTURE.md`'s diagram lists the two new `src/` files.
+`AWS_REGION` and `CLAUDE_HUD_PROFILE`.
+
+`collector.mjs`: the repository's filter drivers are listed with `git config --list` and matched on
+the `filter.` prefix here, in place of `git config --get-regexp`. Under a UTF-8 locale on macOS
+git's regex does not match a key whose bytes are not valid UTF-8, so such a driver was never
+listed, got no `-c` override, and ran. Upstream v0.20.0 still has this: its owner check holds
+11/12 on macOS under `LANG=en_US.UTF-8` and 12/12 with no locale set (measured 2026-12-05). Keep
+this change in every merge from upstream until upstream carries a fix.
+
+Nothing else in `hud.mjs`, `collector.mjs` or `fence.mjs` differs from upstream. `ARCHITECTURE.md`'s diagram lists the two new `src/` files.
 
 ## Dropped from the old fork
 
@@ -29,6 +37,13 @@ differs from upstream. `ARCHITECTURE.md`'s diagram lists the two new `src/` file
 (`costByActionThreshold`), per-query cost, cost by action, and the unused tokens-per-minute
 velocity. Upstream ignores unknown config keys, so configs that still set them load without a
 warning.
+
+## Locales
+
+The compaction-state feature adds two message keys, `label.compactionApproaching` and
+`label.compacted`. A locale that upstream adds later does not have them, and the merge is then
+clean in git but fails the type check and `tests/i18n.test.js`: add both keys to the new locale
+(done for `pt-BR`, which arrived in v0.18.0).
 
 ## Golden output
 
