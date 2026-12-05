@@ -1,4 +1,4 @@
-import type { Messages } from "./types.js";
+import type { Messages } from "./types.ts";
 
 export const en: Messages = {
   // Labels
@@ -7,18 +7,17 @@ export const en: Messages = {
   "label.weekly": "Weekly",
   "label.approxRam": "Approx RAM",
   "label.promptCache": "Cache",
+  "label.cacheHitRate": "Cache hit",
   "label.rules": "rules",
   "label.hooks": "hooks",
-  "label.estimatedCost": "Est.",
   "label.cost": "Cost",
+  "label.today": "Today",
+  "label.week": "Week",
   "label.tokens": "Tokens",
   "label.sessionStarted": "Started",
   "label.lastReply": "Last reply",
   "label.advisor": "Advisor",
   "label.compactions": "Compactions",
-  "label.compactionApproaching": "compacting soon",
-  "label.compacted": "compacted",
-  "label.thisQuery": "this query",
 
   // Status
   "status.limitReached": "Limit reached",
@@ -29,6 +28,7 @@ export const en: Messages = {
   "format.resets": "resets",
   "format.resetsIn": "resets in",
   "format.absoluteTime": "at {time}",
+  "format.untilTime": "until {time}",
   "format.in": "in",
   "format.cache": "cache",
   "format.out": "out",
@@ -36,6 +36,7 @@ export const en: Messages = {
   "format.tokPerSec": "tok/s",
   "format.justNow": "just now",
   "format.relativeTime": "{value} ago",
+  "format.elapsed": "{value}% elapsed",
 
   // Init
   "init.initializing": "[claude-hud] Initializing...",
