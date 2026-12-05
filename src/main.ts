@@ -1,5 +1,5 @@
 import { ask, finish, open, type Ask, type Output, type Paths, type Probe } from "./channel.ts";
-import { getUsageFromStdin, isContextUnreported, normalizeContextWindow } from "./stdin.ts";
+import { getContextUsage, getUsageFromStdin, isContextUnreported, normalizeContextWindow } from "./stdin.ts";
 import { addSubagentEfforts, parseTranscript } from "./transcript.ts";
 import { renderLines } from "./render/index.ts";
 import { shownAgents } from "./render/activity.ts";
@@ -11,6 +11,7 @@ import { extraCmdLabel } from "./extra-cmd.ts";
 import { getMemoryUsage, readMemory, type MemoryFacts } from "./memory.ts";
 import { readAuthInfo } from "./auth.ts";
 import { detectBackendProfile, type BackendProfile } from "./backend.ts";
+import { detectCompaction, sessionKey } from "./context-state.ts";
 import { getCostTotals } from "./daily-cost.ts";
 import { getOutputSpeed } from "./speed.ts";
 import { externalUsageSnapshot, resolveUsage, type UsageTarget } from "./external-usage.ts";
@@ -99,6 +100,11 @@ export async function renderStdin(rawStdin: StdinData, config: HudConfig, { ask,
   ]);
 
   const usageData = display.showUsage ? resolveUsage(config, stdinUsage, answers["usage.read"], now) : null;
+  // Fork: compared with the previous render, so computed once per render, from the percent the
+  // context bar shows.
+  const contextPercent = getContextUsage(stdin, display.autoCompactWindow, transcript.contextTokens).percent;
+  const session = sessionKey(stdin);
+  const compaction = display.showCompactionState ? detectCompaction(contextPercent, session, dataDir, now) : null;
   const authInfo = files && (display.showAuth || display.showAuthUser) ? readAuthInfo(paths.claudeJson) : null;
   const lines = renderLines({
     stdin,
@@ -115,6 +121,7 @@ export async function renderStdin(rawStdin: StdinData, config: HudConfig, { ask,
     config,
     extraLabel: extraCmdLabel(answers.extra),
     authInfo,
+    compaction,
     backendProfile: launchProfile(stdin, files ? () => authInfo ?? readAuthInfo(paths.claudeJson) : null),
   }, columns, now);
   const snapshot = externalUsageSnapshot(answers["usage.target"] as UsageTarget, stdinUsage, now);

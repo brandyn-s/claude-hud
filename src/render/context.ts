@@ -24,6 +24,19 @@ export function contextBarAndValue(f: Frame): { bar: string | null; value: strin
   return { bar, value };
 }
 
+/**
+ * Fork: notes after the context value, from state main.ts kept between renders: ` compacting soon`
+ * in the critical colour near auto-compaction, ` compacted -12%` in the context colour after one.
+ */
+export function contextNotes(f: Frame): string {
+  const colors = f.config?.colors;
+  const event = f.config?.display?.showCompactionState === false ? null : f.compaction;
+  if (!event) return '';
+  return event.state === 'approaching'
+    ? ` ${getContextColor(100, colors, thresholds(f))}${t('label.compactionApproaching')}${RESET}`
+    : ` ${getContextColor(0, colors, thresholds(f))}${t('label.compacted')}${event.delta ? ` -${event.delta}%` : ''}${RESET}`;
+}
+
 /** ` (in: 12k, cache: 180k)` once context reaches the critical threshold. */
 export function tokenBreakdown(f: Frame): string {
   const display = f.config?.display;
@@ -38,5 +51,5 @@ export function tokenBreakdown(f: Frame): string {
 export function contextLine(f: Frame, align: LabelAlign = {}): string {
   const { bar, value } = contextBarAndValue(f);
   const prefix = barLabel('label.context', f.config?.colors, align);
-  return `${prefix} ${bar ? `${bar} ` : ''}${value}${tokenBreakdown(f)}`;
+  return `${prefix} ${bar ? `${bar} ` : ''}${value}${contextNotes(f)}${tokenBreakdown(f)}`;
 }

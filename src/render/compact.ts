@@ -3,7 +3,7 @@ import { t } from '../i18n/index.ts';
 import type { Frame } from './frame.ts';
 import { activityLine, type ActivityElement } from './activity.ts';
 import { separatorLine, visibleWidth } from './ansi.ts';
-import { contextBarAndValue, tokenBreakdown } from './context.ts';
+import { contextBarAndValue, contextNotes, tokenBreakdown } from './context.ts';
 import { cacheHitRateLine, promptCacheLine, sessionTimeLine } from './lines.ts';
 import { orderParts } from './order.ts';
 import {
@@ -18,7 +18,7 @@ const ACTIVITY: ActivityElement[] = ['tools', 'skills', 'mcp', 'agents', 'todos'
 function modelCluster(f: Frame): string {
   const display = f.config?.display;
   const { bar, value } = contextBarAndValue(f);
-  return [display?.showModel !== false ? modelBadge(f) : null, bar, value].filter(Boolean).join(' ');
+  return [display?.showModel !== false ? modelBadge(f) : null, bar, value].filter(Boolean).join(' ') + contextNotes(f);
 }
 
 function sessionLine(f: Frame): string {

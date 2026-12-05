@@ -85,6 +85,7 @@ export const DESCRIPTIONS: Record<string, string> = {
   "display.advisorOverride": "Optional manual override for the displayed advisor label. When non-empty, replaces transcript-driven detection. Also sanitised and capped at 64 chars",
   "display.showSessionStartDate": "Show the transcript session start timestamp",
   "display.showLastResponseAt": "Show how long ago the last assistant response was written",
+  "display.showCompactionState": "Fork: on the context line, warn `compacting soon` once context reaches 85%, and show `compacted -N%` for a few seconds after a drop of 10 or more points between renders (an auto or manual compaction). Different from `display.showCompactions`, which counts them. Keeps one small state file per session in the HUD's data folder",
   "display.showCompactions": "Show how many context compactions (manual `/compact` or auto) have occurred this session, counted from transcript `compact_boundary` entries, e.g. `Compactions: 2`. Hidden until the first compaction",
   "display.showEffortLevel": "Show the current reasoning effort in the model badge. Ultracode renders as `ultracode(xhigh)`, detected from the session transcript so it tracks `/effort` changes made at runtime",
   "display.effortFormat": "How the effort renders when `display.showEffortLevel` is on: symbol and level text (`◑ high`), symbol only (`◑`), or level text only (`high`). Ultracode keeps the full `◕ ultracode(xhigh)` form under `symbol` so the marker is not lost, and levels without a known symbol fall back to the level text",

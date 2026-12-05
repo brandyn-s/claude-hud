@@ -3,6 +3,7 @@ import type { GitRepoIdentity, GitStatus } from './git.ts';
 import type { AuthInfo } from './auth.ts';
 import type { CostTotals } from './daily-cost.ts';
 import type { BackendProfile } from './backend.ts';
+import type { CompactionEvent } from './context-state.ts';
 
 // The statusline payload Claude Code writes to stdin (code.claude.com/docs/en/statusline).
 export interface StdinData {
@@ -204,4 +205,6 @@ export interface RenderContext {
   authInfo?: AuthInfo | null;
   /** Fork: the launch profile (backend.ts); null or unknown keeps the provider label. */
   backendProfile?: BackendProfile | null;
+  /** Fork: compaction state before and after a compaction (context-state.ts). */
+  compaction?: CompactionEvent | null;
 }
