@@ -41,6 +41,36 @@ export function getContextUsage(
   return { percent: size > 0 ? toPercent((tokens / size) * 100) : 0, tokens, size };
 }
 
+// Fork: model context windows Claude Code has been seen under-reporting on stdin. Measured
+// 2026-08-19 on a Fable 5 session: current_usage totalling ~473K tokens beside
+// context_window_size 200000 and used_percentage clamped to 100. Fable's and Mythos's window is
+// 1M. Matched on model id and display name, since proxies can fill either.
+const MODEL_CONTEXT_WINDOW_OVERRIDES: ReadonlyArray<{ pattern: RegExp; size: number }> = [
+  { pattern: /fable-5|mythos-5|\bfable\b|\bmythos\b/i, size: 1_000_000 },
+];
+
+/**
+ * The payload with an under-reported context_window_size corrected and the percentages
+ * recomputed from the token counts (they were computed against the wrong size, clamped frames
+ * included). Returns the same object when the model is not listed or the size is already right.
+ */
+export function normalizeContextWindow(stdin: StdinData): StdinData {
+  const window = stdin.context_window;
+  if (!window) return stdin;
+  const modelText = `${stdin.model?.id ?? ''} ${stdin.model?.display_name ?? ''}`;
+  const override = MODEL_CONTEXT_WINDOW_OVERRIDES.find((o) => o.pattern.test(modelText));
+  if (!override || (window.context_window_size ?? 0) >= override.size) return stdin;
+
+  const corrected = { ...window, context_window_size: override.size };
+  const tokens = getTotalTokens(stdin);
+  if (tokens > 0) {
+    const percent = toPercent((tokens / override.size) * 100);
+    corrected.used_percentage = percent;
+    corrected.remaining_percentage = 100 - percent;
+  }
+  return { ...stdin, context_window: corrected };
+}
+
 export function isContextUnreported(stdin: StdinData): boolean {
   const native = stdin.context_window?.used_percentage;
   return !(typeof native === 'number' && native > 0) && getTotalTokens(stdin) === 0;

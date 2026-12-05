@@ -1,5 +1,5 @@
 import { ask, finish, open, type Ask, type Output, type Paths, type Probe } from "./channel.ts";
-import { getUsageFromStdin, isContextUnreported } from "./stdin.ts";
+import { getUsageFromStdin, isContextUnreported, normalizeContextWindow } from "./stdin.ts";
 import { addSubagentEfforts, parseTranscript } from "./transcript.ts";
 import { renderLines } from "./render/index.ts";
 import { shownAgents } from "./render/activity.ts";
@@ -74,7 +74,9 @@ export interface Sources {
   columns: number | null;
 }
 
-export async function renderStdin(stdin: StdinData, config: HudConfig, { ask, files, paths, dataDir, now, columns }: Sources): Promise<Output> {
+export async function renderStdin(rawStdin: StdinData, config: HudConfig, { ask, files, paths, dataDir, now, columns }: Sources): Promise<Output> {
+  // Fork: correct an under-reported window first, so every element reads the corrected frame.
+  const stdin = normalizeContextWindow(rawStdin);
   // Labels follow the config being rendered, which for a preview isn't the saved one.
   setLanguage(config.language);
   const display = config.display;
