@@ -25,16 +25,19 @@ export function contextBarAndValue(f: Frame): { bar: string | null; value: strin
 }
 
 /**
- * Fork: notes after the context value, from state main.ts kept between renders: ` compacting soon`
- * in the critical colour near auto-compaction, ` compacted -12%` in the context colour after one.
+ * Fork: notes after the context value, from state main.ts kept between renders: ` +12k`, the
+ * tokens the context grew since the previous render; ` compacting soon` in the critical colour
+ * near auto-compaction; ` compacted -12%` in the context colour after one.
  */
 export function contextNotes(f: Frame): string {
   const colors = f.config?.colors;
-  const event = f.config?.display?.showCompactionState === false ? null : f.compaction;
-  if (!event) return '';
-  return event.state === 'approaching'
+  const display = f.config?.display;
+  const delta = display?.showContextDelta === true && f.contextDelta ? label(` +${formatTokens(f.contextDelta)}`, colors) : '';
+  const event = display?.showCompactionState === false ? null : f.compaction;
+  if (!event) return delta;
+  return delta + (event.state === 'approaching'
     ? ` ${getContextColor(100, colors, thresholds(f))}${t('label.compactionApproaching')}${RESET}`
-    : ` ${getContextColor(0, colors, thresholds(f))}${t('label.compacted')}${event.delta ? ` -${event.delta}%` : ''}${RESET}`;
+    : ` ${getContextColor(0, colors, thresholds(f))}${t('label.compacted')}${event.delta ? ` -${event.delta}%` : ''}${RESET}`);
 }
 
 /** ` (in: 12k, cache: 180k)` once context reaches the critical threshold. */

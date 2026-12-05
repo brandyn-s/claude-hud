@@ -11,7 +11,7 @@ import { extraCmdLabel } from "./extra-cmd.ts";
 import { getMemoryUsage, readMemory, type MemoryFacts } from "./memory.ts";
 import { readAuthInfo } from "./auth.ts";
 import { detectBackendProfile, type BackendProfile } from "./backend.ts";
-import { detectCompaction, sessionKey } from "./context-state.ts";
+import { detectCompaction, getContextDelta, sessionKey } from "./context-state.ts";
 import { getCostTotals } from "./daily-cost.ts";
 import { getOutputSpeed } from "./speed.ts";
 import { externalUsageSnapshot, resolveUsage, type UsageTarget } from "./external-usage.ts";
@@ -105,6 +105,7 @@ export async function renderStdin(rawStdin: StdinData, config: HudConfig, { ask,
   const contextPercent = getContextUsage(stdin, display.autoCompactWindow, transcript.contextTokens).percent;
   const session = sessionKey(stdin);
   const compaction = display.showCompactionState ? detectCompaction(contextPercent, session, dataDir, now) : null;
+  const contextDelta = display.showContextDelta ? getContextDelta(stdin, session, dataDir, now) : null;
   const authInfo = files && (display.showAuth || display.showAuthUser) ? readAuthInfo(paths.claudeJson) : null;
   const lines = renderLines({
     stdin,
@@ -122,6 +123,7 @@ export async function renderStdin(rawStdin: StdinData, config: HudConfig, { ask,
     extraLabel: extraCmdLabel(answers.extra),
     authInfo,
     compaction,
+    contextDelta,
     backendProfile: launchProfile(stdin, files ? () => authInfo ?? readAuthInfo(paths.claudeJson) : null),
   }, columns, now);
   const snapshot = externalUsageSnapshot(answers["usage.target"] as UsageTarget, stdinUsage, now);

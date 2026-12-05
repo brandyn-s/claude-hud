@@ -186,6 +186,8 @@ export interface HudConfig {
     showCompactions: boolean;
     // Fork: "compacting soon" near auto-compaction and "compacted -N%" after one.
     showCompactionState: boolean;
+    // Fork: `+12k` after the context value, the tokens it grew since the previous render.
+    showContextDelta: boolean;
     mergeGroups: HudElement[][];
     // Elements pushed to the right edge of a merged line, when it fits and the width is known.
     rightAlign: HudElement[];
@@ -289,6 +291,7 @@ export const DEFAULT_CONFIG: HudConfig = {
     showLastResponseAt: false,
     showCompactions: false,
     showCompactionState: true,
+    showContextDelta: false,
     mergeGroups: DEFAULT_MERGE_GROUPS.map(group => [...group]),
     rightAlign: [],
     contextWarningThreshold: 70,

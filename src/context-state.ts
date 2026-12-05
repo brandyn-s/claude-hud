@@ -2,8 +2,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { StdinData } from './types.ts';
+import { getTotalTokens } from './stdin.ts';
 
-// Fork: state kept between renders for the context line's compaction note. It lives only under
+// Fork: state kept between renders for the context line's compaction note and token delta. It lives only under
 // the data directory the render is handed (paths.data, or a scratch dir for a preview), one small
 // JSON file per session, like speed.ts.
 
@@ -115,4 +116,20 @@ export function detectCompaction(percent: number, key: string | null, dataDir: s
     }
   }
   return percent >= APPROACHING_THRESHOLD ? { state: 'approaching' } : null;
+}
+
+/**
+ * Tokens the context grew since this session's previous render, or null when it did not grow,
+ * there is no previous render, or there is no session key. Every render records its total.
+ */
+export function getContextDelta(stdin: StdinData, key: string | null, dataDir: string, now: number): number | null {
+  const totalTokens = getTotalTokens(stdin);
+  if (!key || totalTokens <= 0) return null;
+  const file = stateFile(dataDir, 'context-delta', key);
+  const previous = readState(file);
+  const previousTokens = previous && isNumber(previous.totalTokens) ? previous.totalTokens : null;
+  writeState(file, { totalTokens, timestamp: now }, previous === null, now);
+  if (previousTokens === null) return null;
+  const delta = totalTokens - previousTokens;
+  return delta > 0 ? delta : null;
 }

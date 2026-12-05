@@ -207,4 +207,6 @@ export interface RenderContext {
   backendProfile?: BackendProfile | null;
   /** Fork: compaction state before and after a compaction (context-state.ts). */
   compaction?: CompactionEvent | null;
+  /** Fork: tokens the context grew since the previous render (context-state.ts). */
+  contextDelta?: number | null;
 }
