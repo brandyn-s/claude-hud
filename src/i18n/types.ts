@@ -5,10 +5,12 @@ export type MessageKey =
   | "label.weekly"
   | "label.approxRam"
   | "label.promptCache"
+  | "label.cacheHitRate"
   | "label.rules"
   | "label.hooks"
-  | "label.estimatedCost"
   | "label.cost"
+  | "label.today"
+  | "label.week"
   | "label.tokens"
   | "label.sessionStarted"
   | "label.lastReply"
@@ -16,7 +18,6 @@ export type MessageKey =
   | "label.compactions"
   | "label.compactionApproaching"
   | "label.compacted"
-  | "label.thisQuery"
   // Status
   | "status.limitReached"
   | "status.allTodosComplete"
@@ -25,6 +26,7 @@ export type MessageKey =
   | "format.resets"
   | "format.resetsIn"
   | "format.absoluteTime"
+  | "format.untilTime"
   | "format.in"
   | "format.cache"
   | "format.out"
@@ -32,6 +34,7 @@ export type MessageKey =
   | "format.tokPerSec"
   | "format.justNow"
   | "format.relativeTime"
+  | "format.elapsed"
   // Init
   | "init.initializing"
   | "init.macosNote";

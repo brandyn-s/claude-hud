@@ -1,102 +1,53 @@
-import type { StdinData } from './types.js';
-import { isBedrockModelId } from './stdin.js';
+import type { StdinData } from './types.ts';
+import { isBedrockModelId } from './stdin.ts';
 
-/**
- * The four Saronic launch profiles the HUD distinguishes:
- *   claude          — platform.claude.com subscription (OAuth, api.anthropic.com)
- *   claude-ws       — workspace-scoped API key (api.anthropic.com)
- *   claude-bedrock  — commercial Bedrock (us.anthropic.* inference profiles)
- *   claude-gov      — GovCloud Bedrock (us-gov.anthropic.* inference profiles)
- *
- * `unknown` is the honest fallback when no signal identifies the backend
- * (e.g. a third-party gateway, or a stripped-down env we don't recognize).
- */
-export type BackendProfile =
-  | 'claude'
-  | 'claude-ws'
-  | 'claude-bedrock'
-  | 'claude-gov'
-  | 'unknown';
+// Fork feature: the launch profile a session was started with, shown in the model badge in place
+// of the generic provider label.
+//   claude          platform subscription (OAuth)
+//   claude-ws       workspace API key
+//   claude-bedrock  commercial Bedrock (us.anthropic.* inference profiles)
+//   claude-gov      GovCloud Bedrock (us-gov.anthropic.* inference profiles, or a us-gov-* region)
+// `unknown` is the honest fallback; the badge then keeps upstream's provider label.
+export type BackendProfile = 'claude' | 'claude-ws' | 'claude-bedrock' | 'claude-gov' | 'unknown';
 
-/** GovCloud AWS regions carry the `us-gov-` prefix (e.g. us-gov-west-1). */
-function isGovRegion(region?: string): boolean {
-  return !!region && region.trim().toLowerCase().startsWith('us-gov-');
-}
+const PROFILES: readonly string[] = ['claude', 'claude-ws', 'claude-bedrock', 'claude-gov'];
 
-/** GovCloud Bedrock inference-profile IDs are prefixed `us-gov.` (vs `us.`, `eu.`, `apac.`). */
-function isGovModelId(modelId?: string): boolean {
-  return !!modelId && modelId.trim().toLowerCase().startsWith('us-gov.');
+const isGovRegion = (region?: string): boolean => !!region && region.trim().toLowerCase().startsWith('us-gov-');
+const isGovModelId = (modelId?: string): boolean => !!modelId && modelId.trim().toLowerCase().startsWith('us-gov.');
+
+export interface ProfileSignals {
+  env?: NodeJS.ProcessEnv;
+  /** An OAuth subscription is signed in (auth method present and not an API key). */
+  hasSubscription?: boolean;
+  /** An API key is visible (the cage passes ANTHROPIC_API_KEY only as "set"). */
+  hasApiKey?: boolean;
 }
 
 /**
- * Detect the active launch profile from signals the statusline subprocess can
- * actually see. Detection is deliberately env/stdin-based and requires NO
- * launcher changes.
- *
- * IMPORTANT — credentials are NOT reliable signals. With
- * CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 (and the launchers' own subshell scoping),
- * ANTHROPIC_API_KEY and AWS_BEARER_TOKEN_BEDROCK are stripped before the
- * statusline runs. So the claude-vs-claude-ws split cannot use "is an API key
- * set" — it uses the OAuth subscription signal instead (see `hasSubscription`).
- *
- * Signal precedence:
- *   1. CLAUDE_HUD_PROFILE env override — explicit escape hatch, always wins.
- *   2. Bedrock (CLAUDE_CODE_USE_BEDROCK, or an anthropic.claude- model id):
- *        gov region OR us-gov. model prefix -> claude-gov, else claude-bedrock.
- *   3. Non-Bedrock: has OAuth subscription -> claude; otherwise -> claude-ws.
- *   4. Nothing recognized -> unknown.
+ * Precedence:
+ *   1. CLAUDE_HUD_PROFILE, when it names a known profile.
+ *   2. Bedrock (CLAUDE_CODE_USE_BEDROCK=1 or an anthropic.claude- model id):
+ *      a us-gov-* AWS_REGION or a us-gov. model id is claude-gov, else claude-bedrock.
+ *   3. Otherwise a subscription is claude, a visible API key is claude-ws.
+ *   4. Nothing recognized: unknown.
+ * hud.mjs passes the child only an allowlist of variables; CLAUDE_HUD_PROFILE, AWS_REGION and
+ * CLAUDE_CODE_USE_BEDROCK are on it for this.
  */
-export function detectBackendProfile(
-  stdin: StdinData,
-  opts: { env?: NodeJS.ProcessEnv; hasSubscription?: boolean; hasApiKey?: boolean } = {},
-): BackendProfile {
-  const env = opts.env ?? process.env;
-
-  // 1. Explicit override — the belt-and-suspenders path if a launcher opts in
-  //    by exporting CLAUDE_HUD_PROFILE. Only accept known values.
-  const override = env.CLAUDE_HUD_PROFILE?.trim();
-  if (override === 'claude' || override === 'claude-ws'
-    || override === 'claude-bedrock' || override === 'claude-gov') {
-    return override;
-  }
+export function detectBackendProfile(stdin: StdinData, signals: ProfileSignals = {}): BackendProfile {
+  const env = signals.env ?? process.env;
+  const override = env.CLAUDE_HUD_PROFILE?.trim() ?? '';
+  if (PROFILES.includes(override)) return override as BackendProfile;
 
   const modelId = stdin.model?.id;
-
-  // 2. Bedrock — either the explicit flag or an anthropic.claude- model id.
-  //    (The flag is visible to the statusline; the model id from stdin is
-  //    never scrubbed, so this is robust even if the flag is somehow absent.)
-  const isBedrock = env.CLAUDE_CODE_USE_BEDROCK === '1' || isBedrockModelId(modelId);
-  if (isBedrock) {
-    if (isGovRegion(env.AWS_REGION) || isGovModelId(modelId)) {
-      return 'claude-gov';
-    }
-    return 'claude-bedrock';
+  if (env.CLAUDE_CODE_USE_BEDROCK === '1' || isBedrockModelId(modelId)) {
+    return isGovRegion(env.AWS_REGION) || isGovModelId(modelId) ? 'claude-gov' : 'claude-bedrock';
   }
-
-  // 3. Non-Bedrock on api.anthropic.com. The credential that would positively
-  //    separate workspace from subscription (ANTHROPIC_API_KEY) is usually
-  //    SCRUBBED before the statusline runs, so it's a weak POSITIVE signal at
-  //    best and never a reliable NEGATIVE. Require a positive signal for each:
-  //    - a real OAuth subscription (planName present) => bare `claude`;
-  //    - an actually-visible API key with no subscription => `claude-ws`.
-  //    When NEITHER is present the state is genuinely ambiguous (e.g. a
-  //    subscription session whose usage API hasn't loaded yet, or a scrubbed
-  //    workspace key) — return `unknown` so the caller falls back to the
-  //    established plan/provider label rather than mislabeling.
-  if (opts.hasSubscription) {
-    return 'claude';
-  }
-  if (opts.hasApiKey) {
-    return 'claude-ws';
-  }
+  if (signals.hasSubscription) return 'claude';
+  if (signals.hasApiKey) return 'claude-ws';
   return 'unknown';
 }
 
-/**
- * Human-facing label for a profile — the verbatim launcher name, matching the
- * command the user actually ran. `unknown` yields null so callers fall back to
- * the existing plan/provider label rather than printing "unknown".
- */
-export function backendProfileLabel(profile: BackendProfile): string | null {
-  return profile === 'unknown' ? null : profile;
+/** The launcher name for a profile, or null for `unknown` so callers keep their own label. */
+export function backendProfileLabel(profile: BackendProfile | null | undefined): string | null {
+  return profile && profile !== 'unknown' ? profile : null;
 }

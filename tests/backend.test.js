@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBackendProfile, backendProfileLabel } from '../dist/backend.js';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { detectBackendProfile, backendProfileLabel } from '../src/backend.ts';
+import { cageEnv } from '../hud.mjs';
+import { modelBadge } from '../src/render/parts.ts';
+import { mergeConfig } from '../src/config.ts';
 
 // Env fixtures mirror what each launcher leaves visible to the statusline
 // SUBPROCESS — critically, ANTHROPIC_API_KEY / AWS_BEARER_TOKEN_BEDROCK are
@@ -104,4 +112,66 @@ test('backendProfileLabel: returns the verbatim launcher name', () => {
 
 test('backendProfileLabel: unknown yields null so callers fall back', () => {
   assert.equal(backendProfileLabel('unknown'), null);
+});
+
+// --- rendering: the label replaces the provider label, and unknown keeps it ---------
+
+const plain = (s) => s.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
+const frame = (stdin, backendProfile) => ({ stdin, transcript: { tools: [], agents: [], todos: [] }, config: mergeConfig({}), backendProfile });
+
+test('modelBadge shows the profile in place of the provider label', () => {
+  assert.equal(plain(modelBadge(frame(GOV_STDIN, 'claude-gov'))), '[Opus 4.8 | claude-gov]');
+  assert.equal(plain(modelBadge(frame(FIRSTPARTY_STDIN, 'claude'))), '[Sonnet 5 | claude]');
+  assert.equal(plain(modelBadge(frame(FIRSTPARTY_STDIN, 'unknown'))), '[Sonnet 5]');
+  assert.equal(plain(modelBadge(frame(FIRSTPARTY_STDIN, undefined))), '[Sonnet 5]');
+});
+
+// --- the cage: the two names the profile needs reach logic, nothing else new ------
+
+test('cageEnv passes AWS_REGION and CLAUDE_HUD_PROFILE, and still no secrets', () => {
+  const caged = cageEnv({ AWS_REGION: 'us-gov-west-1', CLAUDE_HUD_PROFILE: 'claude-gov', CLAUDE_CODE_USE_BEDROCK: '1',
+    AWS_SECRET_ACCESS_KEY: 'fake', AWS_SESSION_TOKEN: 'fake', AWS_BEARER_TOKEN_BEDROCK: 'fake', AWS_PROFILE: 'p' });
+  assert.deepEqual(caged, { PATH: '', AWS_REGION: 'us-gov-west-1', CLAUDE_HUD_PROFILE: 'claude-gov', CLAUDE_CODE_USE_BEDROCK: '1' });
+});
+
+const entry = fileURLToPath(new URL('../hud.mjs', import.meta.url));
+async function render(stdin, env, claudeJson) {
+  const home = await mkdtemp(path.join(tmpdir(), 'hud-backend-'));
+  try {
+    const configDir = path.join(home, '.claude');
+    await mkdir(configDir, { recursive: true });
+    if (claudeJson) await writeFile(path.join(home, '.claude.json'), JSON.stringify(claudeJson));
+    const result = spawnSync(process.execPath, [entry], {
+      input: JSON.stringify({ ...stdin, context_window: { used_percentage: 12, context_window_size: 200_000 } }),
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, HOME: home, CLAUDE_CONFIG_DIR: configDir, ...env },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return plain(result.stdout);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}
+
+test('end to end: GovCloud Bedrock renders claude-gov through the cage', async () => {
+  const out = await render({ model: { id: 'us-gov.anthropic.claude-fable-5-2-v1:0', display_name: 'Fable 5.2' } },
+    { CLAUDE_CODE_USE_BEDROCK: '1', AWS_REGION: 'us-gov-west-1' });
+  assert.match(out, /\[Fable 5\.2 \| claude-gov\]/);
+});
+
+test('end to end: CLAUDE_HUD_PROFILE reaches logic and wins', async () => {
+  const out = await render({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' } }, { CLAUDE_HUD_PROFILE: 'claude-ws' });
+  assert.match(out, /\[Opus 5\.5 \| claude-ws\]/);
+});
+
+test('end to end: a commercial region on Bedrock is claude-bedrock', async () => {
+  const out = await render({ model: { id: 'us.anthropic.claude-opus-5-5-v1:0', display_name: 'Opus 5.5' } },
+    { CLAUDE_CODE_USE_BEDROCK: '1', AWS_REGION: 'us-east-2' });
+  assert.match(out, /\[Opus 5\.5 \| claude-bedrock\]/);
+});
+
+test('end to end: AWS_REGION alone marks GovCloud when the model id has no us-gov. prefix', async () => {
+  const out = await render({ model: { id: 'anthropic.claude-opus-5-5-v1:0', display_name: 'Opus 5.5' } },
+    { CLAUDE_CODE_USE_BEDROCK: '1', AWS_REGION: 'us-gov-east-1' });
+  assert.match(out, /\[Opus 5\.5 \| claude-gov\]/);
 });

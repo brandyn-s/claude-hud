@@ -1,4 +1,4 @@
-import type { Messages } from "./types.js";
+import type { Messages } from "./types.ts";
 
 export const zhHans: Messages = {
   // Labels
@@ -7,10 +7,12 @@ export const zhHans: Messages = {
   "label.weekly": "本周",
   "label.approxRam": "内存",
   "label.promptCache": "缓存",
+  "label.cacheHitRate": "缓存命中",
   "label.rules": "规则",
   "label.hooks": "钩子",
-  "label.estimatedCost": "估算",
   "label.cost": "费用",
+  "label.today": "今日",
+  "label.week": "本周",
   "label.tokens": "词元",
   "label.sessionStarted": "开始",
   "label.lastReply": "上次回复",
@@ -18,7 +20,6 @@ export const zhHans: Messages = {
   "label.compactions": "压缩次数",
   "label.compactionApproaching": "即将压缩",
   "label.compacted": "已压缩",
-  "label.thisQuery": "本次查询",
 
   // Status
   "status.limitReached": "已达上限",
@@ -29,6 +30,7 @@ export const zhHans: Messages = {
   "format.resets": "重置于",
   "format.resetsIn": "重置剩余",
   "format.absoluteTime": "{time}",
+  "format.untilTime": "至 {time}",
   "format.in": "输入",
   "format.cache": "缓存",
   "format.out": "输出",
@@ -36,6 +38,7 @@ export const zhHans: Messages = {
   "format.tokPerSec": "tok/s",
   "format.justNow": "刚刚",
   "format.relativeTime": "{value} 前",
+  "format.elapsed": "已过 {value}%",
 
   // Init
   "init.initializing": "[claude-hud] 正在初始化...",
