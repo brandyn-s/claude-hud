@@ -399,18 +399,17 @@ export function resolveWindowsExecutable(name, environment = process.env, resolv
  */
 async function untrustedConfigOverrides(cwd) {
   const overrides = ['-c', 'core.quotePath=false', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never'];
-  let listed;
-  try {
-    listed = await runGit(cwd, ['config', '--show-scope', '-z', '--get-regexp', '^filter\\.'], 1000);
-  } catch {
-    return overrides; // exits 1 when no filter is configured
-  }
+  // --list, with the match done here. --get-regexp matches inside git with the C library's regex,
+  // and under a UTF-8 locale macOS's never matches a key whose bytes aren't UTF-8, so that driver
+  // went unseen and git ran it. A listing that fails rejects, and the caller then runs no git.
+  const listed = await runGit(cwd, ['config', '--show-scope', '-z', '--list'], 1000);
   const drivers = new Set();
   const fields = listed.split('\0');
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const [scope, entry] = [fields[i], fields[i + 1]];
     if (scope === 'global' || scope === 'system') continue;
     const key = entry.split('\n', 1)[0];
+    if (!key.startsWith('filter.')) continue;
     const name = key.slice('filter.'.length, key.lastIndexOf('.'));
     if (!/^[\w.-]+$/.test(name)) throw new Error('a repo filter driver git could not be told to skip');
     drivers.add(name);
